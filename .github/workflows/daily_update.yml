@@ -2,13 +2,7 @@ name: Daily Basis Update
 
 on:
   schedule:
-    # GitHub 的 schedule 不保证准时, 常见延迟数小时甚至丢单.
-    # 所以在收盘前也放几组“缓冲”定时: 正常会因未收盘被跳过,
-    # 一旦被延迟到 15:00 之后, 就正好补上一次真实更新.
-    - cron: '0 1 * * 1-5'    # 北京 09:00, 缓冲
-    - cron: '30 2 * * 1-5'   # 北京 10:30, 缓冲
-    - cron: '0 4 * * 1-5'    # 北京 12:00, 缓冲
-    - cron: '30 5 * * 1-5'   # 北京 13:30, 缓冲
+    # 盘后开始更新；GitHub 的 schedule 可能延迟或丢弃，因此保留多个晚间兜底。
     - cron: '5 7 * * 1-5'    # 北京 15:05, 收盘后主定时
     - cron: '20 7 * * 1-5'   # 北京 15:20, 兜底
     - cron: '0 8 * * 1-5'    # 北京 16:00, 兜底
@@ -16,7 +10,7 @@ on:
     - cron: '30 11 * * 1-5'  # 北京 19:30, 兜底
     - cron: '30 13 * * 1-5'  # 北京 21:30, 兜底
     - cron: '30 15 * * 1-5'  # 北京 23:30, 兜底
-    - cron: '0 0 1 * *'      # 每月 1 日保活, 防止 60 天无活动禁用定时任务
+    - cron: '0 12 1 * *'     # 每月 1 日北京 20:00 保活, 防止 60 天无活动禁用定时任务
   push:
     branches: [main]
     paths:
@@ -136,7 +130,7 @@ jobs:
           fi
 
       - name: Keepalive - touch file (monthly)
-        if: github.event_name == 'schedule' && github.event.schedule == '0 0 1 * *'
+        if: github.event_name == 'schedule' && github.event.schedule == '0 12 1 * *'
         run: |
           echo "Keepalive run: $(date -u '+%Y-%m-%d %H:%M:%S')" > .github/keepalive
           git config user.name "Basis Bot"
