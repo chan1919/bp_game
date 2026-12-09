@@ -2,14 +2,12 @@ name: Daily Basis Update
 
 on:
   schedule:
-    # 盘后开始更新；GitHub 的 schedule 可能延迟或丢弃，因此保留多个晚间兜底。
+    # 收盘后开始；GitHub 延迟到凌晨的定时会用来补跑缺失交易日，不再堆晚间重复定时。
     - cron: '5 7 * * 1-5'    # 北京 15:05, 收盘后主定时
     - cron: '20 7 * * 1-5'   # 北京 15:20, 兜底
     - cron: '0 8 * * 1-5'    # 北京 16:00, 兜底
-    - cron: '45 9 * * 1-5'   # 北京 17:45, 兜底
-    - cron: '30 11 * * 1-5'  # 北京 19:30, 兜底
-    - cron: '30 13 * * 1-5'  # 北京 21:30, 兜底
-    - cron: '30 15 * * 1-5'  # 北京 23:30, 兜底
+    - cron: '45 9 * * 1-5'   # 北京 17:45, 定稿 + 兜底
+    - cron: '30 11 * * 1-5'  # 北京 19:30, 最后一次兜底
     - cron: '0 12 1 * *'     # 每月 1 日北京 20:00 保活, 防止 60 天无活动禁用定时任务
   push:
     branches: [main]
@@ -65,27 +63,44 @@ jobs:
         id: freshness
         run: |
           TODAY=$(date +%F)
+          DOW=$(date +%u)
           HOUR=$(date +%-H)
-          # 15:xx 先出一版收盘价数据; 17:30 之后的那次更新才算定稿。
-          # 定稿前允许后续定时覆盖, 这样 18 点左右还会再刷新一次。
+          # 不按"现在几点"决定跑不跑, 而是看数据是否已覆盖目标交易日:
+          # GitHub 的定时经常延迟几个小时, 延迟到凌晨的补跑也必须把缺的交易日补上.
           UPD=$(sed -n 's/.*"update_time":"\([^"]*\)".*/\1/p' data/index.json | head -n1)
           UPD_DATE=${UPD%% *}
           UPD_HM=${UPD#* }
-          FINAL=no
+          LATEST=$(sed -n 's/.*"latest_trade_date":"\([^"]*\)".*/\1/p' data/index.json | head -n1)
+
+          # 目标交易日: 工作日 15:00 后算今天, 否则回退到上一个工作日.
+          if [ "$DOW" -le 5 ] && [ "$HOUR" -ge 15 ]; then
+            TARGET=$TODAY
+          else
+            TARGET=$(date -d 'yesterday' +%F)
+            while [ "$(date -d "$TARGET" +%u)" -ge 6 ]; do
+              TARGET=$(date -d "$TARGET -1 day" +%F)
+            done
+          fi
+
+          echo "today=$TODAY target=$TARGET latest=$LATEST updated=$UPD"
+          SKIP=true
           if [ "$UPD_DATE" = "$TODAY" ] \
              && [[ "${UPD_HM:-00:00}" > "17:30" || "${UPD_HM:-00:00}" = "17:30" ]] \
-             && grep -q "\"latest_trade_date\":\"$TODAY" data/index.json; then
-            FINAL=yes
-          fi
-          if [ "$FINAL" = "yes" ]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "data finalized for $TODAY at $UPD_HM, scheduled run will skip"
-          elif [ "$HOUR" -lt 15 ]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Beijing time ${HOUR}:xx is before 15:00, scheduled run will skip"
+             && [ "$LATEST" != "$TODAY" ]; then
+            # 今天已经定稿尝试过, 数据源仍停在前一交易日: 今天休市或数据未出
+            echo "already finalized today, skip"
+          elif [ "$LATEST" = "$TARGET" ]; then
+            if [ "$UPD_DATE" = "$LATEST" ] && [[ "${UPD_HM:-00:00}" < "17:30" ]]; then
+              SKIP=false
+              echo "preliminary data for $LATEST, refresh"
+            else
+              echo "data finalized for $LATEST, skip"
+            fi
           else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
+            SKIP=false
+            echo "missing data for $TARGET (latest $LATEST), run"
           fi
+          echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
 
       - name: Run pipeline
         if: github.event_name != 'schedule' || steps.freshness.outputs.skip != 'true'
@@ -124,7 +139,8 @@ jobs:
             echo "no-data-change=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
-            git commit -m "chore: daily basis update $(date '+%Y-%m-%d')"
+            DATA_DATE=$(sed -n 's/.*"latest_trade_date":"\([^"]*\)".*/\1/p' data/index.json | head -n1)
+            git commit -m "chore: daily basis update ${DATA_DATE:-$(date '+%Y-%m-%d')}"
             git pull --rebase origin main
             git push
           fi
