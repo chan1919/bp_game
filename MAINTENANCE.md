@@ -95,19 +95,29 @@ data/<CODE>.json    {delivery, dates[], contracts[{...,prices[]}]}，历史明�
 
 ## 定时任务
 
+### 本机计划任务（主）
+
+- 运行 `scripts\install_local_task.ps1` 注册 Windows 计划任务，工作日 15:05 / 15:35 / 17:45 执行 `scripts\local_update.ps1`
+- 脚本先 `git pull`，再跑 `pipeline.py` + `spot.py`；按 `latest_trade_date` 判断是否出现新交易日
+- 没有新交易日（休市或数据源未出）时回滚 `data/`，不提交
+- 有新数据时提交 `data/` 并 push，push 触发 `pages.yml` 部署 Pages
+- 日志：`%LOCALAPPDATA%\bp-updater\logs\update-YYYY-MM-DD.log`
+- 关机/休眠错过时间时，`StartWhenAvailable` 会在恢复后补跑
+- 电脑需保持开机并登录；这是本机任务能使用 SSH key 推送的前提
+
+### GitHub Actions（兜底）
+
 `.github/workflows/daily_update.yml`：
 
-- 交易日盘后多组定时：北京 15:05 主定时，之后 15:20 / 16:00 / 17:45 / 19:30 兜底
-- 是否更新看数据而不是钟点：计算目标交易日（工作日 15:00 后为今天，否则为上一个工作日），`latest_trade_date` 落后就补跑
-- 15:xx 采集的是收盘价初稿；**17:30 之后采集的才算定稿**。定稿前允许后续定时覆盖；定稿后跳过当天剩余定时
-- 今天已定稿但数据源仍停在前一交易日时，视为休市/数据未出，当天剩余定时跳过
+- 云端只在工作日北京 21:30 跑一次，防止本机整天离线
+- 是否更新看数据而不是钟点：`latest_trade_date` 落后就补跑，延迟到凌晨也会补
+- 15:xx 采集的是收盘价初稿；**17:30 之后采集的才算定稿**
+- 今天已定稿但数据源仍停在前一交易日时，视为休市/数据未出，跳过
 - 每月 1 日一次 keepalive，防止 GitHub 因 60 天无活动自动停用定时任务
 - 修改 `README.md` / `pipeline.py` / workflow 本身也会触发
 - 也可以手动触发：Actions → Daily Basis Update → Run workflow
 - 提交数据后由同一 workflow 的 `deploy` job 直接部署 Pages；`pages.yml` 负责人工 push 的部署
 
-> GitHub 的 `schedule` 事件不保证准时。本仓库实际观察到过 5～7 小时的延迟，甚至整个时段丢单，所以不能只依赖单个 15:05 的定时。
-> 因为判断依据是 `latest_trade_date`，即使定时被延迟到凌晨，也会补跑缺失的交易日，而不会因为“当前不到 15:00”被跳过。
-> 另外，用 `GITHUB_TOKEN` 推的 commit 不会触发新的 workflow，因此不能只靠 `pages.yml` 的 push 触发来发布每日数据。
+> 本机任务由 `scripts\local_update.ps1` 直接 push，因此 `pages.yml` 会正常触发；云端兜底用 `GITHUB_TOKEN` 推送，不会触发其他 workflow，所以 workflow 内自带 deploy job。
 
 GitHub Pages 由 `pages.yml` 在 push 后发布。
