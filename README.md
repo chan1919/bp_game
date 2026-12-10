@@ -95,11 +95,11 @@ EXCLUDE_PREFIX   = {"AU", "AG", "PT", "PD", ...}
 
 | 文件 | 作用 |
 | --- | --- |
-| `.github/workflows/daily_update.yml` | 云端兜底：工作日北京 21:30 跑一次（本机计划任务为主，见 `scripts/install_local_task.ps1`）；按 `latest_trade_date` 判断是否补跑；提交 `data/` 后直接部署 Pages |
+| `.github/workflows/daily_update.yml` | 云端兜底：工作日北京 21:30 跑一次（本机计划任务为主，见 `scripts/install_local_task.ps1`）；15:05 前不执行；按 `latest_trade_date` 判断是否补跑；提交 `data/` 后直接部署 Pages |
 | `.github/workflows/pages.yml` | 人工 push 到 main 后发布 Pages |
 
 > GitHub 用 `GITHUB_TOKEN` 推送的 commit 不会触发其他 workflow，所以 `daily_update.yml` 在提交数据后会自己部署一次 Pages；`pages.yml` 主要负责人工 push 的部署。
-> 日常更新由本机 Windows 计划任务负责（15:05 / 15:35 / 17:45），GitHub Actions 只在 21:30 做一次兜底，避免云端定时延迟造成半夜空跑。判断是否更新看的是 `latest_trade_date` 而不是当前钟点，延迟到凌晨也会补跑缺失交易日。需要手动更新时，可在 **Actions → Daily Basis Update → Run workflow** 触发一次。
+> 日常更新由本机 Windows 计划任务负责（15:05 / 15:35 / 17:45），GitHub Actions 只在 21:30 做一次兜底，避免云端定时延迟造成半夜空跑。所有计划任务都在 15:05 前跳过；15:05 后按 `latest_trade_date` 判断是否补跑。需要手动更新时，可在 **Actions → Daily Basis Update → Run workflow** 触发一次。
 
 ---
 

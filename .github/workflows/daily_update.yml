@@ -2,7 +2,8 @@ name: Daily Basis Update
 
 on:
   schedule:
-    # 本地计划任务为主(15:05/15:35/17:45); 云端只保留一次晚间兜底, 防本机整天离线.
+    # 本地计划任务为主(15:05/15:35/17:45); 云端只保留一次晚间兜底.
+    # 云端定时同样只在 15:05 后执行, 被延迟到次日凌晨/早上会跳过.
     - cron: '30 13 * * 1-5'  # 北京 21:30, 本地任务未跑时的兜底
     - cron: '0 12 1 * *'     # 每月 1 日北京 20:00 保活, 防止 60 天无活动禁用定时任务
   push:
@@ -61,8 +62,16 @@ jobs:
           TODAY=$(date +%F)
           DOW=$(date +%u)
           HOUR=$(date +%-H)
-          # 不按"现在几点"决定跑不跑, 而是看数据是否已覆盖目标交易日:
-          # GitHub 的定时经常延迟几个小时, 延迟到凌晨的补跑也必须把缺的交易日补上.
+          MINUTE=$(date +%-M)
+
+          # 只在 15:05 后执行: 被 GitHub 延迟到次日凌晨/早上的计划任务直接跳过.
+          if [ "$HOUR" -lt 15 ] || { [ "$HOUR" -eq 15 ] && [ "$MINUTE" -lt 5 ]; }; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "before 15:05 Beijing, skip"
+            exit 0
+          fi
+
+          # 15:05 后看数据是否已覆盖目标交易日, 延迟到当天晚间也能补跑:
           UPD=$(sed -n 's/.*"update_time":"\([^"]*\)".*/\1/p' data/index.json | head -n1)
           UPD_DATE=${UPD%% *}
           UPD_HM=${UPD#* }
@@ -99,11 +108,11 @@ jobs:
           echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
 
       - name: Run pipeline
-        if: github.event_name != 'schedule' || steps.freshness.outputs.skip != 'true'
+        if: github.event_name == 'workflow_dispatch' || steps.freshness.outputs.skip != 'true'
         run: python pipeline.py
 
       - name: Fetch 100ppi spot reference
-        if: github.event_name != 'schedule' || steps.freshness.outputs.skip != 'true'
+        if: github.event_name == 'workflow_dispatch' || steps.freshness.outputs.skip != 'true'
         run: python spot.py
 
       - name: Validate JSON
@@ -144,6 +153,11 @@ jobs:
       - name: Keepalive - touch file (monthly)
         if: github.event_name == 'schedule' && github.event.schedule == '0 12 1 * *'
         run: |
+          HOUR=$(date +%-H)
+          if [ "$HOUR" -lt 15 ]; then
+            echo "before 15:05 Beijing, skip keepalive"
+            exit 0
+          fi
           echo "Keepalive run: $(date -u '+%Y-%m-%d %H:%M:%S')" > .github/keepalive
           git config user.name "Basis Bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

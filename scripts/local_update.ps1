@@ -17,7 +17,7 @@ if (-not (Test-Path $python)) { $python = (Get-Command python).Source }
 if (-not (Test-Path $git)) { $git = (Get-Command git).Source }
 
 $env:PYTHONIOENCODING = "utf-8"
-$env:GIT_SSH_COMMAND = "ssh -o BatchMode=yes"
+$env:GIT_SSH_COMMAND = "ssh -o BatchMode=yes -o ConnectTimeout=10"
 
 function Log([string]$msg) {
     $line = "[{0}] {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $msg
@@ -43,6 +43,14 @@ function Get-IndexField([string]$name) {
 }
 
 Log "---- local update start ----"
+
+# Only run after the afternoon close. A missed trigger caught up in the
+# morning must not update data.
+$now = Get-Date
+if ($now.TimeOfDay -lt (New-TimeSpan -Hours 15 -Minutes 5)) {
+    Log "before 15:05, skip (now $($now.ToString('HH:mm')))"
+    exit 0
+}
 
 # Keep the last 60 days of logs.
 Get-ChildItem $logDir -Filter "update-*.log" -ErrorAction SilentlyContinue |

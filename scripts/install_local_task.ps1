@@ -21,8 +21,9 @@ $triggers = @(
     (New-ScheduledTaskTrigger -Weekly -DaysOfWeek $days -At 17:45)
 )
 
+# Do not use -StartWhenAvailable: a missed 17:45 run must not be caught up
+# the next morning. The worker also has its own 15:05 guard.
 $settings = New-ScheduledTaskSettingsSet `
-    -StartWhenAvailable `
     -AllowStartIfOnBatteries `
     -DontStopIfGoingOnBatteries `
     -ExecutionTimeLimit (New-TimeSpan -Minutes 30) `

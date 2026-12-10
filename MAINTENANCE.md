@@ -102,7 +102,8 @@ data/<CODE>.json    {delivery, dates[], contracts[{...,prices[]}]}，历史明�
 - 没有新交易日（休市或数据源未出）时回滚 `data/`，不提交
 - 有新数据时提交 `data/` 并 push，push 触发 `pages.yml` 部署 Pages
 - 日志：`%LOCALAPPDATA%\bp-updater\logs\update-YYYY-MM-DD.log`
-- 关机/休眠错过时间时，`StartWhenAvailable` 会在恢复后补跑
+- 脚本在 15:05 前直接退出；已关闭 `StartWhenAvailable`，错过的触发不会在次日早上补跑
+- 如果 15:05 / 15:35 / 17:45 都错过，由云端 21:30 兜底
 - 电脑需保持开机并登录；这是本机任务能使用 SSH key 推送的前提
 
 ### GitHub Actions（兜底）
@@ -110,7 +111,8 @@ data/<CODE>.json    {delivery, dates[], contracts[{...,prices[]}]}，历史明�
 `.github/workflows/daily_update.yml`：
 
 - 云端只在工作日北京 21:30 跑一次，防止本机整天离线
-- 是否更新看数据而不是钟点：`latest_trade_date` 落后就补跑，延迟到凌晨也会补
+- 云端计划任务同样只在 15:05 后执行；被 GitHub 延迟到次日凌晨/早上会跳过
+- 15:05 后是否更新看数据：`latest_trade_date` 落后就补跑
 - 15:xx 采集的是收盘价初稿；**17:30 之后采集的才算定稿**
 - 今天已定稿但数据源仍停在前一交易日时，视为休市/数据未出，跳过
 - 每月 1 日一次 keepalive，防止 GitHub 因 60 天无活动自动停用定时任务
