@@ -141,22 +141,37 @@ test("没有交割历史或挂牌合约时兼容旧数据", () => {
   assert.doesNotThrow(() => ctx.rowChart(v));
 });
 
-test("图中所有灰柱均标交割、无基准与跨区连线，深灰柱标参照且显示中性月均速率", () => {
+test("图中灰柱均标交割、无基准与跨区连线，近月柱按较交割价显示红绿且月均中性", () => {
   const v = fixture();
   const chart = ctx.rowChart(v);
-  assert.match(chart, /rbar-anchor/);
+  // 近月 T2612 收盘 100 < 交割价 110 -> 基差 +10，红柱
+  assert.match(chart, /rbar-pos/);
   assert.match(chart, /rsep/);
   assert.match(chart, /rmonthly/);
-  assert.match(chart, /参照合约 T2612/);
+  assert.match(chart, /近月合约 T2612/);
   assert.match(chart, />交割</);
-  assert.match(chart, />参照</);
-  assert.doesNotMatch(chart, /基准/);
+  assert.match(chart, />近月</);
+  assert.doesNotMatch(chart, />参照</);
+  assert.doesNotMatch(chart, /rbar-anchor/);
+  assert.doesNotMatch(chart, />基准</);
   assert.doesNotMatch(chart, /T2611 110 -&gt; T2612 100/);
-  assert.match(chart, /基差参照：T2612 收盘 100/);
+  assert.match(chart, /交割价 110 · 基差 \+10（\+10\.00%）/);
+  assert.match(chart, /基差基准：T2612 收盘 100/);
   assert.match(chart, /间隔 2 个月 · 月均基差速率 \+5\.56%\/月/);
-  assert.match(chart, /后续合约以此合约收盘价为参照/);
+  assert.match(chart, /后续合约以此合约收盘价为基准计算基差与月均速率/);
+  assert.match(chart, /class="rmonth-bg pos"/);
+  assert.match(chart, /class="rmonthly pos"[^>]*>[\s\S]*?<\/title>▲\+5\.56%\/月<\/text>/);
+  assert.match(chart, /class="rmonthly neg"[^>]*>[\s\S]*?<\/title>▼-5\.00%\/月<\/text>/);
   assert.match(chart, /T2612 100 -&gt; T2702 90/);
   assert.doesNotMatch(chart, /NaN|Infinity/);
+
+  // 近月收盘 120 > 交割价 110 -> 基差 -10，绿柱
+  const v2 = fixture();
+  v2.chain[0].last = 120;
+  const chart2 = ctx.rowChart(v2);
+  assert.match(chart2, /交割价 110 · 基差 -10（-8\.33%）/);
+  assert.match(chart2, /<rect class="rbar-neg"/);
+  assert.match(chart2, /<text class="rrate neg"[^>]*>[\s\S]*?<\/title>近月<\/text>/);
 });
 
 test("排行、筛选、最优合约和柱下基差率使用同一个新口径", () => {
@@ -176,8 +191,12 @@ test("排行、筛选、最优合约和柱下基差率使用同一个新口径",
   assert.match(row, /T2704/);
   assert.match(row, /-20\.00%/);
   assert.match(row, /基差 -25 · 2612/);
-  assert.match(row, /参照合约 T2612/);
-  assert.match(row, /基差参照：T2612 收盘 100/);
+  assert.match(row, /近月合约 T2612/);
+  assert.match(row, /<span>近月<\/span><b>100<\/b>/);
+  assert.match(row, /基差基准：T2612 收盘 100/);
+  // 相对/绝对最优合约的月均速率胶囊加粗描边
+  assert.match(row, /class="rmonth-bg pos opt"/);
+  assert.match(row, /class="rmonthly pos opt"/);
   vm.runInContext('state.minRate = 21', ctx);
   assert.equal(ctx.filtered().length, 0);
   // 相对最优时间起点 = 参照合约月份, 不再依赖传入的 nowMonth
@@ -197,7 +216,7 @@ test("绝对最优与相对最优均排除参照合约，交割价不影响基�
   assert.equal(abs.referenceCode, "T2612");
 });
 
-test("全量真实数据的行内图可渲染，参照合约与月份正确", () => {
+test("全量真实数据的行内图可渲染，近月合约与月份正确", () => {
   const data = JSON.parse(fs.readFileSync(path.join(root, "data", "index.json"), "utf8"));
   assert.ok(data.varieties.length > 0);
   for (const v of data.varieties) {
@@ -226,6 +245,8 @@ test("全量真实数据的行内图可渲染，参照合约与月份正确", ()
     assert.equal(active.find(b => b.code === rel.code).rate, rel.basis_rate, v.code);
     const chart = ctx.rowChart(v);
     assert.match(chart, /<svg/);
+    assert.match(chart, />近月</, v.code);
+    assert.doesNotMatch(chart, />参照</, v.code);
     assert.doesNotMatch(chart, /NaN|Infinity/, v.code);
   }
 });
