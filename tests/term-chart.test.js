@@ -27,11 +27,11 @@ const fixture = () => ({
   ],
 });
 
-// 模拟新版 pipeline 写入的参照口径字段 (数值四舍五入到两位小数)
+// 模拟新版 pipeline 写入的参照口径字段 (参照合约自身为 null, 其余四舍五入到两位小数)
 const fixtureWithRef = () => {
   const v = fixture();
   const rows = [
-    ["T2611", true, 110, 10, 10, 0, null],
+    [null, true, null, null, null, 0, null],
     ["T2612", false, 100, 10, 11.11, 2, 5.56],
     ["T2612", false, 100, -25, -20, 4, -5],
   ];
@@ -49,17 +49,20 @@ function approx(actual, expected, precision = 10) {
   assert.ok(Math.abs(actual - expected) < Math.pow(10, -precision), `${actual} != ${expected}`);
 }
 
-test("基准后最近合约按交割价计算，其他合约按参照价和实际月距计算", () => {
+test("交割柱仅作参考，围绕首个可交易合约计算基差率与月均速率", () => {
   const v = fixture();
   const before = JSON.stringify(v.chain);
   const bars = ctx.termBars(v);
   assert.equal(bars.length, 5);
-  assert.equal(bars[1].isCurrentBase, true);
+  assert.equal(bars[0].isBase, true);
+  assert.equal(bars[1].isBase, true);
   assert.equal(bars[0].rate, null);
+  assert.equal(bars[1].rate, null);
   assert.equal(bars[2].isAnchor, true);
-  assert.equal(bars[2].referenceCode, "T2611");
-  assert.equal(bars[2].basis, 10);
-  assert.equal(bars[2].rate, 10);
+  assert.equal(bars[2].referenceCode, null);
+  assert.equal(bars[2].referencePrice, null);
+  assert.equal(bars[2].basis, null);
+  assert.equal(bars[2].rate, null);
   assert.equal(bars[2].monthlyRate, null);
   assert.equal(bars[3].referenceCode, "T2612");
   assert.equal(bars[3].basis, 10);
@@ -79,7 +82,12 @@ test("数据端 ref_* 字段与前端重算结果一致", () => {
   const a = ctx.basisChain(fixture());
   const b = ctx.basisChain(fixtureWithRef());
   assert.equal(a.length, b.length);
-  for (let i = 0; i < a.length; i++) {
+  assert.equal(b[0].isAnchor, true);
+  assert.equal(b[0].referenceCode, null);
+  assert.equal(b[0].basis, null);
+  assert.equal(b[0].basis_rate, null);
+  assert.equal(b[0].monthlyRate, null);
+  for (let i = 1; i < a.length; i++) {
     assert.equal(b[i].isAnchor, a[i].isAnchor);
     assert.equal(b[i].referenceCode, a[i].referenceCode);
     assert.equal(b[i].months, a[i].months);
@@ -89,16 +97,16 @@ test("数据端 ref_* 字段与前端重算结果一致", () => {
   }
   // 数据端四舍五入后的月均速率直接进入排行 / 行内图
   assert.equal(b[1].monthlyRate, 5.56);
-  assert.equal(b[0].monthlyRate, null);
 });
 
 test("缺少下一个自然月时使用最近的挂牌合约", () => {
   const v = fixture();
-  v.chain.shift(); // 基准 T2611 之后没有 T2612 或 T2701
+  v.chain.shift(); // 交割 T2611 之后没有 T2612 或 T2701
   const bars = ctx.termBars(v);
   assert.equal(bars[2].code, "T2702");
   assert.equal(bars[2].isAnchor, true);
-  assert.equal(bars[2].referenceCode, "T2611");
+  assert.equal(bars[2].referenceCode, null);
+  assert.equal(bars[2].rate, null);
   assert.equal(bars[3].referenceCode, "T2702");
   assert.equal(bars[3].months, 2);
   approx(bars[3].monthlyRate, -14);

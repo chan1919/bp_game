@@ -214,15 +214,19 @@
   .rbar-pos { fill: var(--up); }
   .rbar-neg { fill: var(--down); }
   .rbar-base { fill: #98a2b3; }
-  .rbar-anchor { stroke: #7f56d9; stroke-width: 2; }
+  .rbar-anchor { fill: #475467; }
   .rbar-g:hover rect { opacity: .78; }
+  .rprice.anchor { fill: #fff; font-weight: 600; }
   .rlabel { fill: #98a2b3; font-size: 8.5px; font-variant-numeric: tabular-nums; }
   .rrate { font-size: 8.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .rrate.pos { fill: var(--up); }
   .rrate.neg { fill: var(--down); }
   .rrate.base { fill: #667085; }
+  .rrate.anchor { fill: #344054; }
   .rrate.zero { fill: #98a2b3; }
-  .rmonthly { fill: #6941c6; font-size: 8.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .rmonthly { fill: #667085; font-size: 7.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .rmonthly.zero { fill: #98a2b3; }
+  .rsep { stroke: #d0d5dd; stroke-width: 1; stroke-dasharray: 2 2; }
   .rarc { fill: none; stroke: #b4bcc9; stroke-width: 1; }
   .rarc.hist { stroke: #d0d5dd; stroke-dasharray: 2 2; }
   .rarc-label {
@@ -289,7 +293,7 @@
       <option value="15">|基差率| ≥ 15%</option>
       <option value="20">|基差率| ≥ 20%</option>
     </select>
-    <span class="note">基差率：<b class="pos">红 = 贴水</b> · <b class="neg">绿 = 升水</b> · 灰 = 最近 3 个交割月（最右为当前基准）</span>
+    <span class="note">基差率：<b class="pos">红 = 贴水</b> · <b class="neg">绿 = 升水</b> · 灰 = 最近 3 个交割月（仅参考）</span>
   </div>
 
   <div class="card">
@@ -323,7 +327,7 @@
             <th>相对最优<span class="th-date"><i class="dot rel"></i> 时间成本优先</span></th>
             <th>绝对最优<span class="th-date"><i class="dot abs"></i> |基差率| 最大</span></th>
             <th>价格<span class="th-date">最优 / 参照 / 交割</span></th>
-            <th>期限结构 · 基差率 · 月均速率 <span class="th-note">紫框 = 参照合约 · 紫字 = 月均 %/月</span></th>
+            <th>期限结构 · 基差率 · 月均速率 <span class="th-note">深灰柱 = 参照合约 · 次行 = 月均 %/月</span></th>
             <th class="num">合约</th>
           </tr>
         </thead>
@@ -335,11 +339,11 @@
   </div>
 
   <div class="foot">
-    行内图左侧最多 3 根灰柱为最近 3 个已交割合约的交割价（老 → 新，最右为当前基准）；紫框为基准后的最近挂牌合约（参照合约）<br>
-    柱下基差率 =（参照合约收盘价 − 该合约收盘价）÷ 该合约收盘价；参照合约自身则与当前交割基准计算。紫字为基差率 ÷ 与参照合约的交割月份间隔（%/月），参照合约自身不计算；弧线为相邻合约价差率。合约较多时标签会缩略，悬停可看精确值<br>
-    排行、筛选和最优合约使用与柱下相同的基差率。“相对最优” = 排除参照合约后，在方向一致的合约里取 |基差率| − 时间成本 × 从最新交易日至交割月的剩余月数 最大（时间成本 = min(22% × 最高月效率, 4%/月)）；“绝对最优” = |基差率| 最大（含参照合约）；柱内蓝点 / 橙点分别对应两者；价格为收盘价，不带千分位<br>
+    行内图左侧最多 3 根灰柱为最近 3 个已交割合约的交割价（老 → 新），虚线右侧第一根深灰柱为交割后最近的挂牌参照合约；灰柱仅作历史参考，不与挂牌合约连线，也不参与基差计算<br>
+    柱下基差率 =（参照合约收盘价 − 该合约收盘价）÷ 该合约收盘价；参照合约自身标注“参照”，不计算基差率与月均速率。次行小字为月均速率 = 基差率 ÷ 与参照合约的交割月份间隔（%/月）；弧线为挂牌合约相邻价差率。合约较多时标签会缩略，悬停可看精确值<br>
+    排行、筛选和最优合约均使用相对参照合约的基差率。“相对最优” = 排除参照合约后，在方向一致的合约里取 |基差率| − 时间成本 × 距参照合约月份数 最大（时间成本 = min(22% × 最高月效率, 4%/月)）；“绝对最优” = |基差率| 最大（不含参照合约）；柱内蓝点 / 橙点分别对应两者；价格为收盘价，不带千分位<br>
     已剔除股指/国债、贵金属、强麦等无成交品种；不再按单个合约的成交量/持仓量过滤；生意社参考价取自 100ppi.com 现期表，单位与期货口径不同的品种已折算<br>
-    数据来源：新浪财经期货 · 生意社现货参考 · GitHub Actions 每个交易日自动更新 · 仅供学习参考，不构成投资建议
+    数据来源：新浪财经期货 · 生意社现货参考 · 交易日收盘后本地自动更新，GitHub Actions 晚间兜底 · 仅供学习参考，不构成投资建议
   </div>
 </div>
 
@@ -393,31 +397,34 @@ function contractMonth(c) {
     ? monthIndex(ym) : null;
 }
 
-// 统一计算排行、最优合约和行内图使用的基差；不修改数据源里的交割基准口径。
-// 数据端 chain 已带 ref_* / months / monthly_rate 时直接使用；
-// 旧数据或缺字段时从原始价格在前端重算，两条路径结果一致。
+// 统一计算排行、最优合约和行内图使用的基差；不修改数据源里的旧交割字段。
+// 围绕首个可交易合约（参照合约）计算：参照合约自身不计算基差率与月均速率，
+// 其余合约以参照合约收盘价为基准计算基差、基差率与月均速率。
 function basisChain(v) {
   const chain = v.chain || [];
   const anchor = chain[0];
   const validPrice = p => typeof p === "number" && Number.isFinite(p) && p > 0;
   const anchorMonth = contractMonth(anchor);
   const ready = anchor && validPrice(anchor.last) && anchorMonth != null &&
-    chain.every(c => c.ref_code != null && c.ref_price != null && c.ref_rate != null &&
+    chain.every((c, i) => (i === 0 ? true : c.ref_code != null && c.ref_price != null && c.ref_rate != null) &&
       Number.isInteger(c.months) && validPrice(c.last));
-  if (ready) return chain.map((c, i) => ({
-    ...c,
-    basis: c.ref_basis,
-    basis_rate: c.ref_rate,
-    referenceCode: c.ref_code,
-    referencePrice: c.ref_price,
-    months: c.months,
-    monthlyRate: c.monthly_rate,
-    isAnchor: i === 0,
-  }));
+  if (ready) return chain.map((c, i) => {
+    const isAnchor = i === 0;
+    return {
+      ...c,
+      basis: isAnchor ? null : c.ref_basis,
+      basis_rate: isAnchor ? null : c.ref_rate,
+      referenceCode: isAnchor ? null : c.ref_code,
+      referencePrice: isAnchor ? null : c.ref_price,
+      months: c.months,
+      monthlyRate: isAnchor ? null : c.monthly_rate,
+      isAnchor,
+    };
+  });
   return chain.map((c, i) => {
     const isAnchor = i === 0;
-    const referencePrice = isAnchor ? v.delivery_price : anchor.last;
-    const basis = validPrice(referencePrice) && validPrice(c.last) ? referencePrice - c.last : null;
+    const referencePrice = isAnchor ? null : (anchor ? anchor.last : null);
+    const basis = !isAnchor && validPrice(referencePrice) && validPrice(c.last) ? referencePrice - c.last : null;
     const rate = basis == null ? null : basis / c.last * 100;
     const month = contractMonth(c);
     // 参照合约与自身月距为 0; 其余为相对参照合约的月距
@@ -426,10 +433,10 @@ function basisChain(v) {
       ...c,
       basis,
       basis_rate: rate,
-      referenceCode: isAnchor ? v.delivery_contract : anchor.code,
+      referenceCode: isAnchor ? null : anchor.code,
       referencePrice,
       months,
-      monthlyRate: rate != null && months > 0 ? rate / months : null,
+      monthlyRate: !isAnchor && rate != null && months > 0 ? rate / months : null,
       isAnchor,
     };
   });
@@ -441,7 +448,7 @@ function basisChain(v) {
 //   - 曲线平缓时，成本跟着最优月效率走，不会为了多拿一点基差拖太久；
 //   - 高基差品种封顶 4%/月，避免把最远月当成最优。
 // 方向与最高月效率的候选合约一致，不因远月基差翻正/翻负而反向。
-// 剩余月数与月效率均以参照合约月份为起点，与柱下紫色月均速率同口径。
+// 剩余月数与月效率均以参照合约月份为起点，与柱下月均速率同口径。
 const OPT_TIME_COST = 0.22;
 const OPT_TIME_COST_CAP = 4.0;
 
@@ -790,10 +797,11 @@ function summaryRow(v) {
   </tr>`;
 }
 
-/* 期限结构图：最近 3 个交割月 + 后续合约。
-   柱下基差率以最近挂牌合约为参照（该合约自身以交割价为参照）；
-   月均速率 = 相对最近挂牌合约的基差率 ÷ 交割月份之差。
-   柱间弧线为相邻合约价差率 =（近月收盘 − 远月收盘）÷ 远月收盘。 */
+/* 期限结构图：最近 3 个交割月（仅作历史参考）+ 后续挂牌合约。
+   围绕交割后第一个可交易合约（参照合约）计算：参照合约自身不计算基差率与月均速率；
+   其余合约柱下基差率 =（参照合约收盘 − 该合约收盘）÷ 该合约收盘；
+   月均速率 = 基差率 ÷ 与参照合约的交割月份差。
+   柱间弧线仅在挂牌合约之间计算相邻价差率 =（近月收盘 − 远月收盘）÷ 远月收盘。 */
 function shortCode(code, prefix) {
   const s = String(code || "");
   return s.startsWith(prefix) ? s.slice(prefix.length) : s;
@@ -801,7 +809,7 @@ function shortCode(code, prefix) {
 
 function termBars(v) {
   // deliveries 由数据端给出“老 -> 新”的最近 3 个交割合约;
-  // 旧数据没有该字段时, 退回到只画当前基准这一根.
+  // 旧数据没有该字段时, 退回到只画最近一个交割合约.
   const hist = Array.isArray(v.deliveries) && v.deliveries.length
     ? v.deliveries
     : [{
@@ -809,13 +817,12 @@ function termBars(v) {
         price: v.delivery_price,
         date: v.delivery_date,
       }];
-  const bars = hist.map((d, i) => ({
+  const bars = hist.map(d => ({
     code: d.contract || "交割",
     price: d.price,
     basis: null,
     rate: null,
     isBase: true,
-    isCurrentBase: i === hist.length - 1,
     deliveryDate: d.date || "",
   }));
   for (const c of (v._chain || basisChain(v))) {
@@ -868,61 +875,72 @@ function rowChart(v) {
   }
 
   let out = "";
+  const baseCount = bars.filter(b => b.isBase).length;
+  if (baseCount > 0 && baseCount < n) {
+    const sepX = pl + step * baseCount;
+    out += `<line class="rsep" x1="${sepX}" y1="${pt}" x2="${sepX}" y2="${baseY}"></line>`;
+  }
   let relMark = null, absMark = null;
   bars.forEach((b, i) => {
     const cx = pl + step * (i + 0.5);
     const code = shortCode(b.code, v.code);
     out += `<text class="rlabel" x="${cx}" y="${H - 29}" text-anchor="middle">${esc(code)}</text>`;
     if (!Number.isFinite(b.price) || b.price <= 0) {
-      const tip = `${b.code} · 价格无效，无法计算基差率和月均速率`;
-      const label = b.isBase ? (b.isCurrentBase ? "基准" : "交割") : "—";
-      out += `<text class="rrate zero" x="${cx}" y="${H - 16}" text-anchor="middle" style="font-size:${rateFs.toFixed(1)}px"><title>${esc(tip)}</title>${label}</text>`;
-      if (!b.isBase) out += `<text class="rmonthly" x="${cx}" y="${H - 4}" text-anchor="middle" style="font-size:${rateFs.toFixed(1)}px"><title>${esc(tip)}</title>—</text>`;
+      const tip = b.isBase
+        ? `交割 · ${b.code} · 价格无效`
+        : `${b.code} · 价格无效，无法计算基差率和月均速率`;
+      const label = b.isBase ? "交割" : b.isAnchor ? "参照" : "—";
+      out += `<text class="rrate ${b.isAnchor ? "anchor" : "zero"}" x="${cx}" y="${H - 16}" text-anchor="middle" style="font-size:${rateFs.toFixed(1)}px"><title>${esc(tip)}</title>${label}</text>`;
+      if (!b.isBase) out += `<text class="rmonthly zero" x="${cx}" y="${H - 4}" text-anchor="middle" style="font-size:${rateFs.toFixed(1)}px"><title>${esc(tip)}</title>—</text>`;
       return;
     }
     const top = y(b.price);
     const h = Math.max(baseY - top, 1);
-    const cls = b.isBase ? "rbar-base" : (b.rate > 0 ? "rbar-pos" : b.rate < 0 ? "rbar-neg" : "rbar-base");
+    const cls = b.isBase ? "rbar-base" : b.isAnchor ? "rbar-anchor" : (b.rate > 0 ? "rbar-pos" : b.rate < 0 ? "rbar-neg" : "rbar-base");
     const dateStr = b.deliveryDate ? `（${b.deliveryDate}）` : "";
     const tip = b.isBase
-      ? `${b.isCurrentBase ? "当前基准" : "历史交割"} · ${b.code} · 交割价 ${fmtPrice(b.price)}${dateStr}`
-      : `${b.code}${b.isAnchor ? "（参照合约）" : ""} · 收盘 ${fmtPrice(b.price)}` +
-        `\n基差参照：${b.referenceCode || "—"} ${b.isAnchor ? "交割价" : "收盘"} ${fmtPrice(b.referencePrice)}` +
-        `\n基差 ${fmtSignedNum(b.basis)} · 基差率 ${fmtPct(b.rate)}` +
-        (b.isAnchor ? "\n月均基差速率：与自身月距为 0，不计算"
-          : b.monthlyRate == null ? "\n月均基差速率：价格或月份不可用"
-          : `\n与 ${b.referenceCode} 间隔 ${b.months} 个月 · 月均基差速率 ${fmtPct(b.monthlyRate)}/月`);
+      ? `交割 · ${b.code} · 交割价 ${fmtPrice(b.price)}${dateStr}（仅历史参考）`
+      : b.isAnchor
+        ? `${b.code}（参照合约） · 收盘 ${fmtPrice(b.price)}\n后续合约以此合约收盘价为参照计算基差与月均速率`
+        : `${b.code} · 收盘 ${fmtPrice(b.price)}` +
+          `\n基差参照：${b.referenceCode || "—"} 收盘 ${fmtPrice(b.referencePrice)}` +
+          `\n基差 ${fmtSignedNum(b.basis)} · 基差率 ${fmtPct(b.rate)}` +
+          (b.monthlyRate == null ? "\n月均基差速率：价格或月份不可用"
+            : `\n与 ${b.referenceCode} 间隔 ${b.months} 个月 · 月均基差速率 ${fmtPct(b.monthlyRate)}/月`);
     out += `<g class="rbar-g"><title>${esc(tip)}</title>` +
-      `<rect class="${cls}${b.isAnchor ? " rbar-anchor" : ""}" x="${cx - bw / 2}" y="${top}" width="${bw}" height="${h}" rx="1.5"></rect>`;
-    // 柱子内部写价格, 黑色小字; 按柱子宽度自动缩小, 避免超出
+      `<rect class="${cls}" x="${cx - bw / 2}" y="${top}" width="${bw}" height="${h}" rx="1.5"></rect>`;
+    // 柱子内部写价格, 黑色小字 (参照柱用白色); 按柱子宽度自动缩小, 避免超出
     const priceText = String(Math.round(b.price));
     const maxTextW = bw - 2.5;
     const priceFs = Math.max(4.5, Math.min(7, maxTextW / (priceText.length * 0.62)));
     if (h >= 9) {
       const ty = top + h - 2;
-      out += `<text class="rprice" x="${cx}" y="${ty}" text-anchor="middle" font-size="${priceFs.toFixed(1)}">${esc(priceText)}</text>`;
+      out += `<text class="rprice${b.isAnchor ? " anchor" : ""}" x="${cx}" y="${ty}" text-anchor="middle" font-size="${priceFs.toFixed(1)}">${esc(priceText)}</text>`;
     }
     out += `</g>`;
     if (!b.isBase) {
       if (v._rel && b.code === v._rel.code) relMark = { x: cx, y: top + 5 };
       if (v._abs && b.code === v._abs.code) absMark = { x: cx, y: top + 5 };
     }
-    const rc = b.isBase ? "base" : (b.rate > 0 ? "pos" : b.rate < 0 ? "neg" : "zero");
+    const rc = b.isBase ? "base" : b.isAnchor ? "anchor" : (b.rate > 0 ? "pos" : b.rate < 0 ? "neg" : "zero");
     const bottomLabel = b.isBase
-      ? (b.isCurrentBase ? "基准" : "交割")
-      : (compact ? compactPct(b.rate) : fmtPct(b.rate));
+      ? "交割"
+      : b.isAnchor
+        ? "参照"
+        : (compact ? compactPct(b.rate) : fmtPct(b.rate));
     out += `<text class="rrate ${rc}" x="${cx}" y="${H - 16}" text-anchor="middle" style="font-size:${rateFs.toFixed(1)}px"><title>${esc(tip)}</title>${esc(bottomLabel)}</text>`;
     if (!b.isBase) {
-      const monthlyLabel = compact ? compactPct(b.monthlyRate, 1) : fmtPct(b.monthlyRate);
-      out += `<text class="rmonthly" x="${cx}" y="${H - 4}" text-anchor="middle" style="font-size:${rateFs.toFixed(1)}px"><title>${esc(tip)}</title>${esc(monthlyLabel)}</text>`;
+      const monthlyLabel = b.isAnchor ? "—" : (compact ? compactPct(b.monthlyRate, 1) : fmtPct(b.monthlyRate));
+      const mc = b.isAnchor || b.monthlyRate == null || !Number.isFinite(b.monthlyRate) || b.monthlyRate === 0 ? " zero" : "";
+      out += `<text class="rmonthly${mc}" x="${cx}" y="${H - 4}" text-anchor="middle" style="font-size:${rateFs.toFixed(1)}px"><title>${esc(tip)}</title>${esc(monthlyLabel)}</text>`;
     }
   });
 
-  // 弧线覆盖所有相邻柱, 包括 交割月 -> 最近月.
-  // 两根灰柱之间是“交割价差率”(不同交割月的最终交割价), 用灰色虚线区分;
-  // 当前基准 -> 最近月以及后续合约仍是原来的价差率.
+  // 弧线：交割灰柱之间用灰色虚线展示交割价差率；
+  // 交割灰柱与首个挂牌合约之间不画连线/价差；挂牌合约之间画相邻价差率.
   for (let i = 0; i < n - 1; i++) {
     const a = bars[i], b = bars[i + 1];
+    if (a.isBase && !b.isBase) continue;
     if (!Number.isFinite(a.price) || a.price <= 0 || !Number.isFinite(b.price) || b.price <= 0) continue;
     const bothBase = a.isBase && b.isBase;
     const x1 = pl + step * (i + 0.5), y1 = y(a.price);

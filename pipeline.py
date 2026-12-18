@@ -14,12 +14,12 @@
          (正基差做多贴水合约、负基差做空升水合约, 分母都取实际交易的合约价,
           避免负基差按较低的交割价计算而放大空头收益)
 
-页面口径 (参照合约): 交割基准之后的最近挂牌合约为参照;
-  - 参照合约自身仍与交割基准比较;
+页面口径 (参照合约): 交割后第一个可交易合约为参照 (历史交割仅作参考);
+  - 参照合约自身不计算基差 / 基差率 / 月均速率 (ref_* 为 None);
   - 其余合约与参照合约比较: ref_basis = 参照收盘价 - 合约收盘价,
     ref_rate = ref_basis / 合约收盘价 * 100%;
-  - monthly_rate = ref_rate / 与参照合约的月距 (%/月), 参照合约自身不计算.
-chain 里同时保留旧口径 (basis/basis_rate) 与新口径 (ref_*/monthly_rate).
+  - monthly_rate = ref_rate / 与参照合约的月距 (%/月).
+chain 里同时保留旧交割口径 (basis/basis_rate) 与页面口径 (ref_*/monthly_rate).
 
 输出:
   data/index.json      品种索引 + 每个品种的合约阶梯 (一览页直接读取)
@@ -470,8 +470,9 @@ def build_variety(v, latest_date, now, log):
         log("%s %-8s 时间轴过短(%d)" % (prefix, v["name"], len(axis)))
         return None, None
 
-    # 参照口径: 交割基准之后的最近挂牌合约 (series 按 ym 升序, 第一个即参照合约).
-    # 其自身与交割基准比较, 其余合约与参照合约比较, 分母统一取被比较合约的收盘价.
+    # 参照口径: 交割后第一个可交易合约 (series 按 ym 升序, 第一个即参照合约).
+    # 历史交割仅作参考, 参照合约自身不计算 ref_* 与 monthly_rate;
+    # 其余合约与参照合约比较, 分母统一取被比较合约的收盘价.
     ref = series[0]
     ref_price = ref["last"]
     ref_ym = ref["ym"]
@@ -481,13 +482,12 @@ def build_variety(v, latest_date, now, log):
 
     out = []
     for c in series:
-        # 旧口径 (与交割基准比较), 保留以便对照/回退
+        # 旧口径 (与交割价比较), 保留以便对照/回退
         basis = round(base - c["last"], 2)
-        # 新口径 (与参照合约比较; 参照合约自身与交割基准比较)
+        # 新口径 (围绕参照合约; 参照合约自身不与交割价对比)
         is_ref = c is ref
-        ref_target = base if is_ref else ref_price
-        ref_basis = round(ref_target - c["last"], 2)
-        ref_rate = round(ref_basis / (c["last"] or ref_target) * 100, 2)
+        ref_basis = None if is_ref else round(ref_price - c["last"], 2)
+        ref_rate = None if is_ref else round(ref_basis / (c["last"] or ref_price) * 100, 2)
         months = 0 if is_ref else ym_index(c["ym"]) - ym_index(ref_ym)
         out.append({
             "code": c["code"],
@@ -502,11 +502,10 @@ def build_variety(v, latest_date, now, log):
             "position": c["position"],
             "basis": basis,
             "basis_rate": round(basis / (c["last"] or base) * 100, 2),
-            # 新口径字段: 参照比较对象 / 相对参照的基差率 / 月距 / 月均速率
-            # (参照合约行 ref_code/ref_price 指向交割基准, 与页面悬停文案一致)
+            # 新口径字段: 参照合约自身不计算, 其余指向参照合约
             "is_ref": is_ref,
-            "ref_code": delivery["contract"] if is_ref else ref["code"],
-            "ref_price": ref_price if not is_ref else base,
+            "ref_code": None if is_ref else ref["code"],
+            "ref_price": None if is_ref else ref_price,
             "ref_basis": ref_basis,
             "ref_rate": ref_rate,
             "months": months,
@@ -538,17 +537,17 @@ def build_variety(v, latest_date, now, log):
         "delivery_price": base,
         "delivery_date": delivery["date"],
         # 最近 3 个已交割合约, 老 -> 新; 最后一个是当前基准
+        "deliveries": deliver (仅作历史参考)
         "deliveries": delivery_history,
         "contracts": len(out),
         "front": out[0]["code"],
         "front_basis_rate": out[0]["basis_rate"],
-        # 参照口径: 交割基准之后的最近挂牌合约及其价格
+        # 参照口径: 交割后第一个可交易合约及其价格
         "ref_contract": ref["code"],
         "ref_price": ref_price,
         # 一览页需要的合约阶梯, 省去前端再逐个加载明细文件
-        # basis / basis_rate 为旧口径 (与交割基准比较);
-        # ref_* / months / monthly_rate 为新口径 (与参照合约比较, 页面直接使用)
-        "chain": [{
+        # basis / basis_rate 为旧口径 (与交割价比较);
+        # ref_* / months / monthly_rate 为页面口径 (围绕参照合约, 参照合约自身为 None
             "code": c["code"],
             "month": c["month"],
             "ym": c["ym"],
@@ -656,7 +655,7 @@ def main():
         "update_time": now.strftime("%Y-%m-%d %H:%M"),
         "latest_trade_date": latest_date,
         "window_days": WINDOW_DAYS,
-        "basis_formula": "交割价 - 合约收盘价",
+        "basis_formula": "参照合约收盘价 - 合约收盘价 (ref_*); basis/basis_rate 为旧交割价口径",
         "total": len(results),
         "failed": failed,
         "varieties": [s for _, s in results],
