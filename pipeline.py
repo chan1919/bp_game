@@ -536,8 +536,7 @@ def build_variety(v, latest_date, now, log):
         "delivery_contract": delivery["contract"],
         "delivery_price": base,
         "delivery_date": delivery["date"],
-        # 最近 3 个已交割合约, 老 -> 新; 最后一个是当前基准
-        "deliveries": deliver (仅作历史参考)
+        # 最近 3 个已交割合约, 老 -> 新 (仅作历史参考)
         "deliveries": delivery_history,
         "contracts": len(out),
         "front": out[0]["code"],
@@ -547,7 +546,8 @@ def build_variety(v, latest_date, now, log):
         "ref_price": ref_price,
         # 一览页需要的合约阶梯, 省去前端再逐个加载明细文件
         # basis / basis_rate 为旧口径 (与交割价比较);
-        # ref_* / months / monthly_rate 为页面口径 (围绕参照合约, 参照合约自身为 None
+        # ref_* / months / monthly_rate 为页面口径 (围绕参照合约, 参照合约自身为 None)
+        "chain": [{
             "code": c["code"],
             "month": c["month"],
             "ym": c["ym"],

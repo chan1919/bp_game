@@ -134,23 +134,28 @@ test("没有交割历史或挂牌合约时兼容旧数据", () => {
   delete v.deliveries;
   const bars = ctx.termBars(v);
   assert.equal(bars[0].code, "T2611");
-  assert.equal(bars[0].isCurrentBase, true);
-  assert.equal(bars[1].referenceCode, "T2611");
+  assert.equal(bars[0].isBase, true);
+  assert.equal(bars[1].referenceCode, null);
   v.chain = [];
   assert.equal(ctx.termBars(v).length, 1);
   assert.doesNotThrow(() => ctx.rowChart(v));
 });
 
-test("图中显示参照、基差率、紫色月均速率及精确悬停说明", () => {
+test("图中所有灰柱均标交割、无基准与跨区连线，深灰柱标参照且显示中性月均速率", () => {
   const v = fixture();
   const chart = ctx.rowChart(v);
   assert.match(chart, /rbar-anchor/);
+  assert.match(chart, /rsep/);
   assert.match(chart, /rmonthly/);
   assert.match(chart, /参照合约 T2612/);
-  assert.match(chart, /基差参照：T2611 交割价 110/);
+  assert.match(chart, />交割</);
+  assert.match(chart, />参照</);
+  assert.doesNotMatch(chart, /基准/);
+  assert.doesNotMatch(chart, /T2611 110 -&gt; T2612 100/);
   assert.match(chart, /基差参照：T2612 收盘 100/);
   assert.match(chart, /间隔 2 个月 · 月均基差速率 \+5\.56%\/月/);
-  assert.match(chart, /与自身月距为 0，不计算/);
+  assert.match(chart, /后续合约以此合约收盘价为参照/);
+  assert.match(chart, /T2612 100 -&gt; T2702 90/);
   assert.doesNotMatch(chart, /NaN|Infinity/);
 });
 
@@ -179,16 +184,17 @@ test("排行、筛选、最优合约和柱下基差率使用同一个新口径",
   assert.equal(ctx.optimalContract(v, null).code, "T2702");
 });
 
-test("绝对最优可以是参照合约，相对最优优先排除参照合约", () => {
+test("绝对最优与相对最优均排除参照合约，交割价不影响基差排行", () => {
   const v = fixture();
   v.delivery_price = 200;
   const abs = ctx.absContract(v);
   const rel = ctx.optimalContract(v, ctx.monthIndex(2611));
-  assert.equal(abs.code, "T2612");
-  assert.equal(abs.basis_rate, 100);
+  assert.equal(abs.code, "T2704");
+  assert.equal(abs.basis_rate, -20);
   assert.notEqual(rel.code, "T2612");
-  assert.equal(ctx.termBars(v)[2].rate, abs.basis_rate);
-  assert.equal(abs.referenceCode, "T2611");
+  assert.equal(ctx.termBars(v)[2].rate, null);
+  assert.equal(ctx.termBars(v)[4].rate, abs.basis_rate);
+  assert.equal(abs.referenceCode, "T2612");
 });
 
 test("全量真实数据的行内图可渲染，参照合约与月份正确", () => {
