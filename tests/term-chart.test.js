@@ -162,8 +162,8 @@ test("图中灰柱均标交割、无基准与跨区连线，近月柱按较交�
   assert.match(chart, /class="rmonth-block"/);
   assert.match(chart, /fill="#e0344b"/);
   assert.match(chart, /fill="#12a06b"/);
-  assert.match(chart, /月均基差速率 \+5\.56%\/月 · 2 块（每块 2%）/);
-  assert.match(chart, /月均基差速率 -5\.00%\/月 · 2 块（每块 2%）/);
+  assert.match(chart, /月均基差速率 \+5\.56%\/月 · 5 块（每块 1%，最高 8 块）/);
+  assert.match(chart, /月均基差速率 -5\.00%\/月 · 5 块（每块 1%，最高 8 块）/);
   assert.doesNotMatch(chart, /rmonthly|rmonth-bg|rmonth-track|rmonth-fill/);
   assert.match(chart, /T2612 100 -&gt; T2702 90/);
   assert.doesNotMatch(chart, /NaN|Infinity/);
@@ -177,7 +177,7 @@ test("图中灰柱均标交割、无基准与跨区连线，近月柱按较交�
   assert.match(chart2, /<text class="rrate neg"[^>]*>[\s\S]*?<\/title>近月<\/text>/);
 });
 
-test("月均速率按每块 2% 的彩虹色块展示，低于 2% 不显示", () => {
+test("月均速率每 1% 一块，2% 起显、8 块封顶，低于 2% 不显示", () => {
   const v = {
     code: "T",
     delivery_price: 110,
@@ -185,24 +185,27 @@ test("月均速率按每块 2% 的彩虹色块展示，低于 2% 不显示", () 
     chain: [
       { code: "T2612", ym: 2612, last: 100 },
       { code: "T2702", ym: 2702, last: 100 / 1.02 }, // 月均 1%，不显示
-      { code: "T2703", ym: 2703, last: 100 / 1.09 }, // 月均 3%，1 块
-      { code: "T2704", ym: 2704, last: 100 / 1.2 },  // 月均 5%，2 块
-      { code: "T2705", ym: 2705, last: 100 / 1.35 }, // 月均 7%，3 块
-      { code: "T2706", ym: 2706, last: 100 / 1.54 }, // 月均 9%，4 块
+      { code: "T2703", ym: 2703, last: 100 / 1.09 }, // 月均 3%，3 块
+      { code: "T2704", ym: 2704, last: 100 / 1.2 },  // 月均 5%，5 块
+      { code: "T2705", ym: 2705, last: 100 / 1.35 }, // 月均 7%，7 块
+      { code: "T2706", ym: 2706, last: 100 / 1.54 }, // 月均 9%，封顶 8 块
     ],
   };
   const chart = ctx.rowChart(v);
   assert.equal((chart.match(/<g class="rmonth-g">/g) || []).length, 4);
-  assert.equal((chart.match(/class="rmonth-block"/g) || []).length, 10);
-  assert.match(chart, /月均基差速率 \+3\.00%\/月 · 1 块（每块 2%）/);
-  assert.match(chart, /月均基差速率 \+5\.00%\/月 · 2 块（每块 2%）/);
-  assert.match(chart, /月均基差速率 \+7\.00%\/月 · 3 块（每块 2%）/);
-  assert.match(chart, /月均基差速率 \+9\.00%\/月 · 4 块（每块 2%）/);
+  assert.equal((chart.match(/class="rmonth-block"/g) || []).length, 23);
+  assert.match(chart, /月均基差速率 \+3\.00%\/月 · 3 块（每块 1%，最高 8 块）/);
+  assert.match(chart, /月均基差速率 \+5\.00%\/月 · 5 块（每块 1%，最高 8 块）/);
+  assert.match(chart, /月均基差速率 \+7\.00%\/月 · 7 块（每块 1%，最高 8 块）/);
+  assert.match(chart, /月均基差速率 \+9\.00%\/月 · 8 块（每块 1%，最高 8 块）/);
+  assert.match(chart, /8% 及以上封顶 8 块/);
   // 中心红、外围暖色渐变
   assert.match(chart, /fill="#e0344b"/);
   assert.match(chart, /fill="#ef6820"/);
+  assert.match(chart, /fill="#f79009"/);
+  assert.match(chart, /fill="#eaaa08"/);
   // 低于 2% 的 T2702 不生成色块组，但提示里仍保留精确速率
-  assert.doesNotMatch(chart, /\+1\.00%\/月 · 0 块/);
+  assert.doesNotMatch(chart, /\+1\.00%\/月 · 1 块/);
 });
 
 test("排行、筛选、最优合约和柱下基差率使用同一个新口径", () => {
