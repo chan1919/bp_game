@@ -221,16 +221,8 @@
   .rrate.neg { fill: var(--down); }
   .rrate.base { fill: #667085; }
   .rrate.zero { fill: #98a2b3; }
-  .rmonth-track { fill: #f2f4f7; }
-  .rmonth-fill { opacity: .78; }
-  .rmonth-fill.pos { fill: var(--up); }
-  .rmonth-fill.neg { fill: var(--down); }
-  .rmonth-fill.zero { fill: #98a2b3; }
-  .rmonth-fill.t1 { opacity: .55; }
-  .rmonth-fill.t2 { opacity: .7; }
-  .rmonth-fill.t3 { opacity: .85; }
-  .rmonth-fill.t4 { opacity: 1; }
-  .rmonth-fill.opt { opacity: 1; }
+  .rmonth-block { opacity: .78; }
+  .rmonth-block.opt { opacity: 1; }
   .rmonth-label { fill: #98a2b3; font-size: 7.5px; font-variant-numeric: tabular-nums; }
   .rsep { stroke: #d0d5dd; stroke-width: 1; stroke-dasharray: 2 2; }
   .rarc { fill: none; stroke: #b4bcc9; stroke-width: 1; }
@@ -333,7 +325,7 @@
             <th>相对最优<span class="th-date"><i class="dot rel"></i> 时间成本优先</span></th>
             <th>绝对最优<span class="th-date"><i class="dot abs"></i> |基差率| 最大</span></th>
             <th>价格<span class="th-date">最优 / 近月 / 交割</span></th>
-            <th>期限结构 · 基差率 · 月均速率 <span class="th-note">近月柱按较交割价红绿 · 下方色条 = 月均速率四档固定宽度（&lt;2% / 2–4% / 4–6% / ≥6%）</span></th>
+            <th>期限结构 · 基差率 · 月均速率 <span class="th-note">近月柱按较交割价红绿 · 下方彩虹色块 = 月均速率（每块 2%，低于 2% 不显示，中心红/绿 = 涨跌）</span></th>
             <th class="num">合约</th>
           </tr>
         </thead>
@@ -346,7 +338,7 @@
 
   <div class="foot">
     行内图左侧最多 3 根灰柱为最近 3 个已交割合约的交割价（老 → 新），虚线右侧第一根为交割后最近的挂牌近月合约；灰柱仅作历史参考，不与挂牌合约连线，也不参与基差计算。近月柱按与交割价对比的高低显示红绿（红 = 贴水 / 绿 = 升水）<br>
-    柱下基差率 =（近月合约收盘价 − 该合约收盘价）÷ 该合约收盘价；近月柱标注“近月”，不参与排行与最优合约计算，月均速率不画色条。柱下色条为月均速率 = 基差率 ÷ 与近月合约的交割月份间隔（%/月），红色为正、绿色为负，按绝对值分四档固定宽度：&lt;2% 很窄（几乎可忽略）、2–4%、4–6%、≥6% 占满；最优合约更醒目，悬停色条可看精确数值与档位。弧线为挂牌合约相邻价差率。合约较多时标签会缩略，悬停可看精确值<br>
+    柱下基差率 =（近月合约收盘价 − 该合约收盘价）÷ 该合约收盘价；近月柱标注“近月”，不参与排行与最优合约计算，月均速率不画色块。柱下彩虹色块为月均速率 = 基差率 ÷ 与近月合约的交割月份间隔（%/月）：低于 2% 不显示，每满 2% 增加一块并从中心向两侧延伸；中心块红色 = 正、绿色 = 负，外围色块按暖色（红→橙→黄）/冷色（绿→青→蓝紫）渐变，最优合约更亮，悬停可看精确数值与块数。弧线为挂牌合约相邻价差率。合约较多时标签会缩略，悬停可看精确值<br>
     排行、筛选和最优合约均使用相对近月合约的基差率。“相对最优” = 排除近月合约后，在方向一致的合约里取 |基差率| − 时间成本 × 距近月合约月份数 最大（时间成本 = min(22% × 最高月效率, 4%/月)）；“绝对最优” = |基差率| 最大（不含近月合约）；柱内蓝点 / 橙点分别对应两者；价格为收盘价，不带千分位<br>
     已剔除股指/国债、贵金属、强麦等无成交品种；不再按单个合约的成交量/持仓量过滤；生意社参考价取自 100ppi.com 现期表，单位与期货口径不同的品种已折算<br>
     数据来源：新浪财经期货 · 生意社现货参考 · 交易日收盘后本地自动更新，GitHub Actions 晚间兜底 · 仅供学习参考，不构成投资建议
@@ -884,7 +876,7 @@ function rowChart(v) {
   const compactPct = (r, digits = 0) => r == null || !Number.isFinite(r)
     ? "—" : `${r > 0 ? "+" : ""}${r.toFixed(digits)}%`;
   const hasMonthly = bars.some(b => !b.isBase && !b.isAnchor &&
-    Number.isFinite(b.monthlyRate) && b.monthlyRate !== 0);
+    Number.isFinite(b.monthlyRate) && Math.abs(b.monthlyRate) >= 2);
 
   let grid = "";
   for (let t = 0; t <= 2; t++) {
@@ -963,19 +955,32 @@ function rowChart(v) {
     if (!b.isBase && !b.isAnchor && Number.isFinite(b.monthlyRate)) {
       const isOpt = (v._rel && b.code === v._rel.code) || (v._abs && b.code === v._abs.code);
       const r = b.monthlyRate;
-      const mcls = r > 0 ? "pos" : r < 0 ? "neg" : "zero";
-      const trackW = Math.min(bw, step - 4);
-      const abs = Math.abs(r);
-      const tier = abs < 2 ? 1 : abs < 4 ? 2 : abs < 6 ? 3 : 4;
-      const tierLabel = tier === 1 ? "<2%" : tier === 2 ? "2–4%" : tier === 3 ? "4–6%" : "≥6%";
-      const fillW = r === 0 ? 2 : Math.max(2, trackW * [0.25, 0.5, 0.75, 1][tier - 1]);
-      const tierCls = r === 0 ? "" : ` t${tier}`;
-      const mTip = `月均基差速率 ${fmtPct(r)}/月 · 档位 ${tierLabel}` +
-        (tier === 1 && r !== 0 ? "\n低于 2%/月，几乎可忽略" : "") +
-        (isOpt ? "\n该合约为最优合约" : "");
-      out += `<g class="rmonth-g"><title>${esc(mTip)}</title>` +
-        `<rect class="rmonth-track" x="${(cx - trackW / 2).toFixed(1)}" y="${stripY}" width="${trackW.toFixed(1)}" height="4" rx="2"></rect>` +
-        `<rect class="rmonth-fill ${mcls}${tierCls}${isOpt ? " opt" : ""}" x="${(cx - fillW / 2).toFixed(1)}" y="${stripY}" width="${fillW.toFixed(1)}" height="4" rx="2"></rect></g>`;
+      const count = Math.floor(Math.abs(r) / 2);
+      if (count >= 1) {
+        // 每块代表 2%/月: 中心块用红/绿表示涨跌方向，向外逐级换暖色/冷色形成彩虹块。
+        const palette = r > 0
+          ? ["#e0344b", "#ef6820", "#f79009", "#eaaa08", "#fde047", "#fdba74", "#fda4af"]
+          : ["#12a06b", "#0d9488", "#06b6d4", "#0ea5e9", "#3b82f6", "#6366f1", "#a78bfa"];
+        const unitW = 3.8, gap = 0.5;
+        const rawW = count * unitW + (count - 1) * gap;
+        const maxW = Math.max(4, step - 4);
+        const scale = rawW > maxW ? maxW / rawW : 1;
+        const blockW = unitW * scale;
+        const blockGap = gap * scale;
+        const totalW = count * blockW + (count - 1) * blockGap;
+        const x0 = cx - totalW / 2;
+        const centerIdx = (count - 1) / 2;
+        const blocks = [];
+        for (let k = 0; k < count; k++) {
+          const dist = Math.floor(Math.abs(k - centerIdx) + 0.1);
+          const color = palette[Math.min(dist, palette.length - 1)];
+          const bx = x0 + k * (blockW + blockGap);
+          blocks.push(`<rect class="rmonth-block${isOpt ? " opt" : ""}" x="${bx.toFixed(2)}" y="${stripY}" width="${blockW.toFixed(2)}" height="4.4" rx="1.2" fill="${color}"></rect>`);
+        }
+        const mTip = `月均基差速率 ${fmtPct(r)}/月 · ${count} 块（每块 2%）` +
+          (isOpt ? "\n该合约为最优合约" : "");
+        out += `<g class="rmonth-g"><title>${esc(mTip)}</title>${blocks.join("")}</g>`;
+      }
     }
   });
 

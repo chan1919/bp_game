@@ -141,7 +141,7 @@ test("没有交割历史或挂牌合约时兼容旧数据", () => {
   assert.doesNotThrow(() => ctx.rowChart(v));
 });
 
-test("图中灰柱均标交割、无基准与跨区连线，近月柱按较交割价显示红绿且月均为色条", () => {
+test("图中灰柱均标交割、无基准与跨区连线，近月柱按较交割价显示红绿且月均为彩虹块", () => {
   const v = fixture();
   const chart = ctx.rowChart(v);
   // 近月 T2612 收盘 100 < 交割价 110 -> 基差 +10，红柱
@@ -159,12 +159,12 @@ test("图中灰柱均标交割、无基准与跨区连线，近月柱按较交�
   assert.match(chart, /间隔 2 个月 · 月均基差速率 \+5\.56%\/月/);
   assert.match(chart, /后续合约以此合约收盘价为基准计算基差与月均速率/);
   assert.match(chart, /rmonth-label/);
-  assert.match(chart, /class="rmonth-track"/);
-  assert.match(chart, /class="rmonth-fill pos t3"[^>]*width="19\.5"/);
-  assert.match(chart, /class="rmonth-fill neg t3"[^>]*width="19\.5"/);
-  assert.match(chart, /月均基差速率 \+5\.56%\/月 · 档位 4–6%/);
-  assert.match(chart, /低于 2%\/月|档位/);
-  assert.doesNotMatch(chart, /rmonthly|rmonth-bg/);
+  assert.match(chart, /class="rmonth-block"/);
+  assert.match(chart, /fill="#e0344b"/);
+  assert.match(chart, /fill="#12a06b"/);
+  assert.match(chart, /月均基差速率 \+5\.56%\/月 · 2 块（每块 2%）/);
+  assert.match(chart, /月均基差速率 -5\.00%\/月 · 2 块（每块 2%）/);
+  assert.doesNotMatch(chart, /rmonthly|rmonth-bg|rmonth-track|rmonth-fill/);
   assert.match(chart, /T2612 100 -&gt; T2702 90/);
   assert.doesNotMatch(chart, /NaN|Infinity/);
 
@@ -177,26 +177,32 @@ test("图中灰柱均标交割、无基准与跨区连线，近月柱按较交�
   assert.match(chart2, /<text class="rrate neg"[^>]*>[\s\S]*?<\/title>近月<\/text>/);
 });
 
-test("月均速率按 <2% / 2–4% / 4–6% / ≥6% 四档固定宽度显示", () => {
+test("月均速率按每块 2% 的彩虹色块展示，低于 2% 不显示", () => {
   const v = {
     code: "T",
     delivery_price: 110,
     deliveries: [{ contract: "T2611", ym: 2611, price: 110 }],
     chain: [
       { code: "T2612", ym: 2612, last: 100 },
-      { code: "T2702", ym: 2702, last: 100 / 1.02 }, // 月均 1%
-      { code: "T2703", ym: 2703, last: 100 / 1.09 }, // 月均 3%
-      { code: "T2704", ym: 2704, last: 100 / 1.2 },  // 月均 5%
-      { code: "T2705", ym: 2705, last: 100 / 1.35 }, // 月均 7%
+      { code: "T2702", ym: 2702, last: 100 / 1.02 }, // 月均 1%，不显示
+      { code: "T2703", ym: 2703, last: 100 / 1.09 }, // 月均 3%，1 块
+      { code: "T2704", ym: 2704, last: 100 / 1.2 },  // 月均 5%，2 块
+      { code: "T2705", ym: 2705, last: 100 / 1.35 }, // 月均 7%，3 块
+      { code: "T2706", ym: 2706, last: 100 / 1.54 }, // 月均 9%，4 块
     ],
   };
   const chart = ctx.rowChart(v);
-  assert.match(chart, /class="rmonth-fill pos t1"[^>]*width="6\.5"/);
-  assert.match(chart, /class="rmonth-fill pos t2"[^>]*width="13\.0"/);
-  assert.match(chart, /class="rmonth-fill pos t3"[^>]*width="19\.5"/);
-  assert.match(chart, /class="rmonth-fill pos t4"[^>]*width="26\.0"/);
-  assert.match(chart, /档位 &lt;2%/);
-  assert.match(chart, /低于 2%\/月，几乎可忽略/);
+  assert.equal((chart.match(/<g class="rmonth-g">/g) || []).length, 4);
+  assert.equal((chart.match(/class="rmonth-block"/g) || []).length, 10);
+  assert.match(chart, /月均基差速率 \+3\.00%\/月 · 1 块（每块 2%）/);
+  assert.match(chart, /月均基差速率 \+5\.00%\/月 · 2 块（每块 2%）/);
+  assert.match(chart, /月均基差速率 \+7\.00%\/月 · 3 块（每块 2%）/);
+  assert.match(chart, /月均基差速率 \+9\.00%\/月 · 4 块（每块 2%）/);
+  // 中心红、外围暖色渐变
+  assert.match(chart, /fill="#e0344b"/);
+  assert.match(chart, /fill="#ef6820"/);
+  // 低于 2% 的 T2702 不生成色块组，但提示里仍保留精确速率
+  assert.doesNotMatch(chart, /\+1\.00%\/月 · 0 块/);
 });
 
 test("排行、筛选、最优合约和柱下基差率使用同一个新口径", () => {
@@ -219,9 +225,9 @@ test("排行、筛选、最优合约和柱下基差率使用同一个新口径",
   assert.match(row, /近月合约 T2612/);
   assert.match(row, /<span>近月<\/span><b>100<\/b>/);
   assert.match(row, /基差基准：T2612 收盘 100/);
-  // 相对/绝对最优合约的月均速率色条更醒目
-  assert.match(row, /class="rmonth-fill pos t3 opt"/);
-  assert.match(row, /class="rmonth-fill neg t3 opt"/);
+  // 相对/绝对最优合约的月均速率彩虹块更醒目（核心红/绿）
+  assert.match(row, /class="rmonth-block opt"[^>]*fill="#e0344b"/);
+  assert.match(row, /class="rmonth-block opt"[^>]*fill="#12a06b"/);
   vm.runInContext('state.minRate = 21', ctx);
   assert.equal(ctx.filtered().length, 0);
   // 相对最优时间起点 = 参照合约月份, 不再依赖传入的 nowMonth
