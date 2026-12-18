@@ -160,10 +160,10 @@ test("图中灰柱均标交割、无基准与跨区连线，近月柱按较交�
   assert.match(chart, /后续合约以此合约收盘价为基准计算基差与月均速率/);
   assert.match(chart, /rmonth-label/);
   assert.match(chart, /class="rmonth-track"/);
-  assert.match(chart, /class="rmonth-fill pos"/);
-  assert.match(chart, /class="rmonth-fill neg"/);
-  assert.match(chart, /月均基差速率 \+5\.56%\/月/);
-  assert.match(chart, /色条长度 = \|月均速率\|/);
+  assert.match(chart, /class="rmonth-fill pos t3"[^>]*width="19\.5"/);
+  assert.match(chart, /class="rmonth-fill neg t3"[^>]*width="19\.5"/);
+  assert.match(chart, /月均基差速率 \+5\.56%\/月 · 档位 4–6%/);
+  assert.match(chart, /低于 2%\/月|档位/);
   assert.doesNotMatch(chart, /rmonthly|rmonth-bg/);
   assert.match(chart, /T2612 100 -&gt; T2702 90/);
   assert.doesNotMatch(chart, /NaN|Infinity/);
@@ -175,6 +175,28 @@ test("图中灰柱均标交割、无基准与跨区连线，近月柱按较交�
   assert.match(chart2, /交割价 110 · 基差 -10（-8\.33%）/);
   assert.match(chart2, /<rect class="rbar-neg"/);
   assert.match(chart2, /<text class="rrate neg"[^>]*>[\s\S]*?<\/title>近月<\/text>/);
+});
+
+test("月均速率按 <2% / 2–4% / 4–6% / ≥6% 四档固定宽度显示", () => {
+  const v = {
+    code: "T",
+    delivery_price: 110,
+    deliveries: [{ contract: "T2611", ym: 2611, price: 110 }],
+    chain: [
+      { code: "T2612", ym: 2612, last: 100 },
+      { code: "T2702", ym: 2702, last: 100 / 1.02 }, // 月均 1%
+      { code: "T2703", ym: 2703, last: 100 / 1.09 }, // 月均 3%
+      { code: "T2704", ym: 2704, last: 100 / 1.2 },  // 月均 5%
+      { code: "T2705", ym: 2705, last: 100 / 1.35 }, // 月均 7%
+    ],
+  };
+  const chart = ctx.rowChart(v);
+  assert.match(chart, /class="rmonth-fill pos t1"[^>]*width="6\.5"/);
+  assert.match(chart, /class="rmonth-fill pos t2"[^>]*width="13\.0"/);
+  assert.match(chart, /class="rmonth-fill pos t3"[^>]*width="19\.5"/);
+  assert.match(chart, /class="rmonth-fill pos t4"[^>]*width="26\.0"/);
+  assert.match(chart, /档位 &lt;2%/);
+  assert.match(chart, /低于 2%\/月，几乎可忽略/);
 });
 
 test("排行、筛选、最优合约和柱下基差率使用同一个新口径", () => {
@@ -198,8 +220,8 @@ test("排行、筛选、最优合约和柱下基差率使用同一个新口径",
   assert.match(row, /<span>近月<\/span><b>100<\/b>/);
   assert.match(row, /基差基准：T2612 收盘 100/);
   // 相对/绝对最优合约的月均速率色条更醒目
-  assert.match(row, /class="rmonth-fill pos opt"/);
-  assert.match(row, /class="rmonth-fill neg opt"/);
+  assert.match(row, /class="rmonth-fill pos t3 opt"/);
+  assert.match(row, /class="rmonth-fill neg t3 opt"/);
   vm.runInContext('state.minRate = 21', ctx);
   assert.equal(ctx.filtered().length, 0);
   // 相对最优时间起点 = 参照合约月份, 不再依赖传入的 nowMonth

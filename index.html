@@ -226,6 +226,10 @@
   .rmonth-fill.pos { fill: var(--up); }
   .rmonth-fill.neg { fill: var(--down); }
   .rmonth-fill.zero { fill: #98a2b3; }
+  .rmonth-fill.t1 { opacity: .55; }
+  .rmonth-fill.t2 { opacity: .7; }
+  .rmonth-fill.t3 { opacity: .85; }
+  .rmonth-fill.t4 { opacity: 1; }
   .rmonth-fill.opt { opacity: 1; }
   .rmonth-label { fill: #98a2b3; font-size: 7.5px; font-variant-numeric: tabular-nums; }
   .rsep { stroke: #d0d5dd; stroke-width: 1; stroke-dasharray: 2 2; }
@@ -329,7 +333,7 @@
             <th>相对最优<span class="th-date"><i class="dot rel"></i> 时间成本优先</span></th>
             <th>绝对最优<span class="th-date"><i class="dot abs"></i> |基差率| 最大</span></th>
             <th>价格<span class="th-date">最优 / 近月 / 交割</span></th>
-            <th>期限结构 · 基差率 · 月均速率 <span class="th-note">近月柱按较交割价红绿 · 下方色条 = 月均速率（长度越长越大，悬停看数值）</span></th>
+            <th>期限结构 · 基差率 · 月均速率 <span class="th-note">近月柱按较交割价红绿 · 下方色条 = 月均速率四档固定宽度（&lt;2% / 2–4% / 4–6% / ≥6%）</span></th>
             <th class="num">合约</th>
           </tr>
         </thead>
@@ -342,7 +346,7 @@
 
   <div class="foot">
     行内图左侧最多 3 根灰柱为最近 3 个已交割合约的交割价（老 → 新），虚线右侧第一根为交割后最近的挂牌近月合约；灰柱仅作历史参考，不与挂牌合约连线，也不参与基差计算。近月柱按与交割价对比的高低显示红绿（红 = 贴水 / 绿 = 升水）<br>
-    柱下基差率 =（近月合约收盘价 − 该合约收盘价）÷ 该合约收盘价；近月柱标注“近月”，不参与排行与最优合约计算，月均速率不画色条。柱下色条为月均速率 = 基差率 ÷ 与近月合约的交割月份间隔（%/月），红色为正、绿色为负，长度按本品种最大绝对值等比缩放，最优合约更醒目；悬停色条可看精确数值。弧线为挂牌合约相邻价差率。合约较多时标签会缩略，悬停可看精确值<br>
+    柱下基差率 =（近月合约收盘价 − 该合约收盘价）÷ 该合约收盘价；近月柱标注“近月”，不参与排行与最优合约计算，月均速率不画色条。柱下色条为月均速率 = 基差率 ÷ 与近月合约的交割月份间隔（%/月），红色为正、绿色为负，按绝对值分四档固定宽度：&lt;2% 很窄（几乎可忽略）、2–4%、4–6%、≥6% 占满；最优合约更醒目，悬停色条可看精确数值与档位。弧线为挂牌合约相邻价差率。合约较多时标签会缩略，悬停可看精确值<br>
     排行、筛选和最优合约均使用相对近月合约的基差率。“相对最优” = 排除近月合约后，在方向一致的合约里取 |基差率| − 时间成本 × 距近月合约月份数 最大（时间成本 = min(22% × 最高月效率, 4%/月)）；“绝对最优” = |基差率| 最大（不含近月合约）；柱内蓝点 / 橙点分别对应两者；价格为收盘价，不带千分位<br>
     已剔除股指/国债、贵金属、强麦等无成交品种；不再按单个合约的成交量/持仓量过滤；生意社参考价取自 100ppi.com 现期表，单位与期货口径不同的品种已折算<br>
     数据来源：新浪财经期货 · 生意社现货参考 · 交易日收盘后本地自动更新，GitHub Actions 晚间兜底 · 仅供学习参考，不构成投资建议
@@ -879,9 +883,8 @@ function rowChart(v) {
   const arcFs = Math.max(5.8, Math.min(8.5, step * 0.27));
   const compactPct = (r, digits = 0) => r == null || !Number.isFinite(r)
     ? "—" : `${r > 0 ? "+" : ""}${r.toFixed(digits)}%`;
-  const maxMonthly = Math.max(0, ...bars
-    .filter(b => !b.isBase && !b.isAnchor && Number.isFinite(b.monthlyRate))
-    .map(b => Math.abs(b.monthlyRate)));
+  const hasMonthly = bars.some(b => !b.isBase && !b.isAnchor &&
+    Number.isFinite(b.monthlyRate) && b.monthlyRate !== 0);
 
   let grid = "";
   for (let t = 0; t <= 2; t++) {
@@ -897,7 +900,7 @@ function rowChart(v) {
     const sepX = pl + step * baseCount;
     out += `<line class="rsep" x1="${sepX}" y1="${pt}" x2="${sepX}" y2="${baseY}"></line>`;
   }
-  if (maxMonthly > 0) {
+  if (hasMonthly) {
     out += `<text class="rmonth-label" x="${pl - 5}" y="${stripY + 3}" text-anchor="end">月均</text>`;
   }
   let relMark = null, absMark = null;
@@ -962,14 +965,17 @@ function rowChart(v) {
       const r = b.monthlyRate;
       const mcls = r > 0 ? "pos" : r < 0 ? "neg" : "zero";
       const trackW = Math.min(bw, step - 4);
-      const frac = maxMonthly > 0 ? Math.min(1, Math.abs(r) / maxMonthly) : 0;
-      const fillW = r === 0 ? 2 : Math.max(2, frac * trackW);
-      const mTip = `月均基差速率 ${fmtPct(r)}/月` +
-        `\n色条长度 = |月均速率| ÷ 本品种最大 |月均速率| ${fmtPct(maxMonthly)}` +
+      const abs = Math.abs(r);
+      const tier = abs < 2 ? 1 : abs < 4 ? 2 : abs < 6 ? 3 : 4;
+      const tierLabel = tier === 1 ? "<2%" : tier === 2 ? "2–4%" : tier === 3 ? "4–6%" : "≥6%";
+      const fillW = r === 0 ? 2 : Math.max(2, trackW * [0.25, 0.5, 0.75, 1][tier - 1]);
+      const tierCls = r === 0 ? "" : ` t${tier}`;
+      const mTip = `月均基差速率 ${fmtPct(r)}/月 · 档位 ${tierLabel}` +
+        (tier === 1 && r !== 0 ? "\n低于 2%/月，几乎可忽略" : "") +
         (isOpt ? "\n该合约为最优合约" : "");
       out += `<g class="rmonth-g"><title>${esc(mTip)}</title>` +
         `<rect class="rmonth-track" x="${(cx - trackW / 2).toFixed(1)}" y="${stripY}" width="${trackW.toFixed(1)}" height="4" rx="2"></rect>` +
-        `<rect class="rmonth-fill ${mcls}${isOpt ? " opt" : ""}" x="${(cx - fillW / 2).toFixed(1)}" y="${stripY}" width="${fillW.toFixed(1)}" height="4" rx="2"></rect></g>`;
+        `<rect class="rmonth-fill ${mcls}${tierCls}${isOpt ? " opt" : ""}" x="${(cx - fillW / 2).toFixed(1)}" y="${stripY}" width="${fillW.toFixed(1)}" height="4" rx="2"></rect></g>`;
     }
   });
 
